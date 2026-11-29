@@ -21,7 +21,7 @@ feasibility study, not a measurement of a deployed detector.
 | MLRan channel alone, AUC (64 families) | 0.9743 |
 | RanSMAP channel alone, AUC (14 families) | 0.9960 |
 | Fused, macro AUC (5 canonical families, LOFO) | 0.9989 |
-| RanSMAP alone on the same benchmark | 0.9978 (all 5 families favour fusion; exact sign-flip test p = 0.0625, the smallest value 5 families allow) |
+| RanSMAP alone on the same evaluation rows | 0.9990 (fusion higher in 2 families, tied in 2, lower in 1; exact sign-flip test p = 1.0; see the post-publication notes) |
 | TPR @ 1% FPR, fused vs. RanSMAP alone | 95.5% vs. 95.2% |
 | Deploy-95 threshold, fused | 99.9% TPR at 9.5% macro FPR (3.5% with out-of-fold calibration) |
 
@@ -48,6 +48,48 @@ scripts did not standardize the RanSMAP features, although the paper says
 they do; and the meta-GMM calibration resampled 75 scores into 200 with
 replacement. The camera-ready paper reports the corrected numbers above.
 The single-channel results (Table 2) were not affected.
+
+## Post-publication notes (2026-11-29)
+
+These notes concern the camera-ready paper. None of them changes a fused or
+single-channel value in Table 3; the methods that produce those values are
+unchanged.
+
+1. **Significance test compared different rows.** The paper reports that all
+   five families favour fusion over RanSMAP alone (0.9989 vs. 0.9978, exact
+   sign-flip p = 0.0625). The two sides were scored on different evaluation
+   rows: the fused system on the 75-trace benign evaluation half and the
+   malware rows sampled into the fused pairs, RanSMAP alone on all 150 benign
+   test traces and every malware trace of the family. Scored on the same rows,
+   RanSMAP alone reaches a macro AUC of 0.9990 against 0.9989 for the fused
+   system; fusion is higher in 2 families, tied in 2 and lower in 1, and the
+   exact sign-flip p-value is 1.0. This strengthens the paper's statement that
+   fusion is not an accuracy gain on this benchmark. `learned_fusion.py` now
+   also records the matched-row baseline (`ransmap_alone_matched_split75`),
+   and `learned_fusion_significance.py` tests against it; the comparison as
+   published is kept in its output under `unmatched_rows_as_published`.
+2. **TPR at 1% FPR is interpolated.** The split75 evaluation has 75 benign
+   traces, so the ROC curve moves in FPR steps of 1/75 = 1.33%. The value at
+   1% FPR is a linear interpolation on that curve (`np.interp`), not an
+   operating point that was observed.
+3. **Calibration and evaluation halves are split by row.** The split75
+   calibration and evaluation halves of the benign test pool are drawn by
+   row, not by duplicate feature-vector group. On average about 31.5% of the
+   MLRan evaluation-half rows have an identical feature vector in the
+   calibration half. The effect on the reported values is small; the method
+   is unchanged.
+4. **`trace_path` metadata.** `build_ransmap_features.py` wrote the
+   application name twice in the `trace_path` column and dropped the trace
+   directory. It now writes `<split>/<cpu>/<ram>/<app>/<trace>`. Only this
+   metadata column is affected; the features and all results are not. The
+   processed table was not rebuilt here, because the raw RanSMAP archive was
+   not available, so an existing `ransmap_analysis_features.csv` keeps the old
+   `trace_path` values until it is regenerated.
+5. **RanSMAP GMM component count.** Some comments and result descriptions
+   said that K = 5 is the BIC minimum for the RanSMAP GMM. BIC on the benign
+   training split prefers K = 4 in every seed (`nested_k_selection.py`).
+   K = 5 is a deliberate choice, one component per benign process type, as
+   the paper states; the comments now say so.
 
 ## Layout
 

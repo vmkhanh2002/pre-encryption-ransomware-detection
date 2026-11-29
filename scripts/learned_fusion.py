@@ -18,6 +18,12 @@ more than once:
 The component count is chosen by BIC over META_K_CANDIDATES on the
 calibration data of each variant. The fixed product rule is evaluated on the
 same harness as a reference.
+
+RanSMAP alone is scored twice: `ransmap_alone` uses the full benign test
+pool (150) and every malware trace of the family; `ransmap_alone_matched_split75`
+uses exactly the rows of the split75 fused evaluation (the RanSMAP eval-half
+benign traces and the RanSMAP malware rows that entered the fused pairs), so
+it is the like-for-like baseline for `meta_K*_split75_noreplace`.
 """
 import hashlib
 import json
@@ -51,10 +57,16 @@ def score(gm, X):
     return -gm.score_samples(X)
 
 
-def pair_scores_no_inflate(a, b, rng, n):
-    """Sample without replacement whenever len >= n."""
+def pair_scores_no_inflate(a, b, rng, n, return_idx=False):
+    """Sample without replacement whenever len >= n.
+
+    With return_idx=True the drawn row indices are returned as well; the
+    random draws are the same either way.
+    """
     ia = rng.choice(len(a), n, replace=(len(a) < n))
     ib = rng.choice(len(b), n, replace=(len(b) < n))
+    if return_idx:
+        return a[ia], b[ib], ia, ib
     return a[ia], b[ib]
 
 
@@ -116,6 +128,10 @@ runs = {f"meta_K{k}": {f: [] for f in CANONICAL_FAMILIES} for k in META_KS}
 runs.update({f"meta_K{k}_split75_noreplace": {f: [] for f in CANONICAL_FAMILIES} for k in META_KS})
 runs["B_product_ref"] = {f: [] for f in CANONICAL_FAMILIES}
 ransmap_alone_folds = {f: [] for f in CANONICAL_FAMILIES}
+# RanSMAP alone on exactly the rows of the split75 fused evaluation: the
+# RanSMAP benign eval-half scores and the RanSMAP malware scores that entered
+# the fused pairs (same labels, same rows, RanSMAP score only).
+ransmap_alone_matched_split75_folds = {f: [] for f in CANONICAL_FAMILIES}
 
 bic_accum_oof600 = {k: [] for k in META_KS}
 bic_accum_split75 = {k: [] for k in META_KS}
@@ -210,7 +226,9 @@ for seed in SEEDS:
         ransmap_alone_folds[family].append(float(roc_auc_score(y_r_alone, s_r_alone)))
 
         n_mal_p = min(len(sm_mal_norm), len(sr_mal_norm))
-        pa_m, pb_m = pair_scores_no_inflate(sm_mal_norm, sr_mal_norm, rng_deploy, n_mal_p)
+        pa_m, pb_m, _, ib_m = pair_scores_no_inflate(
+            sm_mal_norm, sr_mal_norm, rng_deploy, n_mal_p, return_idx=True
+        )
         XY_mal = np.column_stack([pa_m, pb_m])
 
         # Evaluate OOF-calibrated meta-models on the FULL benign test pool (n_ben_full = 150)
@@ -235,11 +253,17 @@ for seed in SEEDS:
             )
 
         # Evaluate split75-no-replacement meta-models on the 75-sample eval half
-        pa_be, pb_be = pair_scores_no_inflate(
-            sm_ben_eval, sr_ben_eval, rng_deploy, n_eval_split75
+        pa_be, pb_be, _, ib_be = pair_scores_no_inflate(
+            sm_ben_eval, sr_ben_eval, rng_deploy, n_eval_split75, return_idx=True
         )
         XY_ben_eval75 = np.column_stack([pa_be, pb_be])
         y_eval75 = np.array([0] * n_eval_split75 + [1] * n_mal_p)
+
+        # RanSMAP alone on the same evaluation rows as the split75 fused system
+        s_r_matched = np.concatenate([sr_ben_eval[ib_be], sr_mal_norm[ib_m]])
+        ransmap_alone_matched_split75_folds[family].append(
+            float(roc_auc_score(y_eval75, s_r_matched))
+        )
         for k in META_KS:
             s_meta_ben75 = -meta_models_split75[k].score_samples(XY_ben_eval75)
             s_meta_mal75 = -meta_models_split75[k].score_samples(XY_mal)
@@ -299,6 +323,9 @@ summary = {name: macro(sruns) for name, sruns in runs.items()}
 summary["ransmap_alone_macro_auc"] = float(
     np.mean([v for f in CANONICAL_FAMILIES for v in ransmap_alone_folds[f]])
 )
+summary["ransmap_alone_matched_split75_macro_auc"] = float(
+    np.mean([v for f in CANONICAL_FAMILIES for v in ransmap_alone_matched_split75_folds[f]])
+)
 
 mean_bic_oof = {k: float(np.mean(v)) for k, v in bic_accum_oof600.items()}
 mean_bic_split75 = {k: float(np.mean(v)) for k, v in bic_accum_split75.items()}
@@ -313,7 +340,10 @@ meta_k_selection = {
     "selected_k_split75_noreplace": K_STAR_SPLIT75,
 }
 
-raw_per_seed_auc = {"ransmap_alone": ransmap_alone_folds}
+raw_per_seed_auc = {
+    "ransmap_alone": ransmap_alone_folds,
+    "ransmap_alone_matched_split75": ransmap_alone_matched_split75_folds,
+}
 for k in META_KS:
     raw_per_seed_auc[f"meta_K{k}"] = {
         f: [r["auc"] for r in runs[f"meta_K{k}"][f]] for f in CANONICAL_FAMILIES

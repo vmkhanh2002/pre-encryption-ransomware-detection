@@ -483,7 +483,7 @@ def main():
         json.dump({
             "description": (
                 "LOFO on 5 canonical families x 10 seeds. "
-                f"GaussianMixture: MLRan K={K_MLRAN} diag (BIC/elbow), RanSMAP K={K_RANSMAP} full (BIC min + domain). "
+                f"GaussianMixture: MLRan K={K_MLRAN} diag (BIC/elbow), RanSMAP K={K_RANSMAP} full (one component per benign process type; BIC prefers K=4). "
                 "MLRan: group-based split (unique feature vector hash, all 2,550 files kept). "
                 "RanSMAP: stratified 80/20 split by process type. "
                 "Option A: independent per-channel + probabilistic union. "

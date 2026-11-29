@@ -88,11 +88,11 @@ print(f'traces found: {len(traces)}', flush=True)
 records = []
 for i, (d, files) in enumerate(sorted(traces.items())):
     parts = d.split('/')          # RanSMAP/dataset/<split>/CPU/RAM/APP/TRACE
-    split, cpu, ram, app = parts[2], parts[3], parts[4], parts[5]
+    split, cpu, ram, app, trace = parts[2], parts[3], parts[4], parts[5], parts[6]
     rec = {
         'label': 0 if app in BENIGN else 1,
         'family': app,
-        'trace_path': f'{split}/{cpu}/{ram}/{app}/{parts[5]}',
+        'trace_path': f'{split}/{cpu}/{ram}/{app}/{trace}',
         'dataset': split, 'cpu': cpu, 'ram': ram,
     }
     for rw, fname in (('r','ata_read.csv'), ('w','ata_write.csv')):

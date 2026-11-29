@@ -36,7 +36,8 @@ from sklearn.preprocessing import StandardScaler
 
 # MLRan:   BIC descends through K=12 (no minimum); elbow at K=3 (delta K=3->4 = 16% of K=1->2 jump)
 #          diag covariance: full would need 116k params/component for 482-dim binary features
-# RanSMAP: BIC minimum at K=5; domain knowledge = 5 process types (Firefox/Idle/Office/SDelete/Zip)
+# RanSMAP: K=5 chosen as one component per benign process type (Firefox/Idle/Office/SDelete/Zip);
+#          BIC on the benign training split prefers K=4 (scripts/nested_k_selection.py)
 
 MLRAN_PATH   = MLRAN_CSV
 RANSMAP_PATH = RANSMAP_CSV
@@ -441,7 +442,7 @@ def main():
     output = {
         "description": (
             "5 anomaly models x 10 seeds per channel. "
-            f"GaussianMixture: MLRan K={K_MLRAN} diag (BIC/elbow), RanSMAP K={K_RANSMAP} full (BIC min + domain). "
+            f"GaussianMixture: MLRan K={K_MLRAN} diag (BIC/elbow), RanSMAP K={K_RANSMAP} full (one component per benign process type; BIC prefers K=4). "
             "MLRan: group-based split by unique feature vector - all 2,550 files kept, "
             "no feature-vector pattern leaks from train to test. "
             "RanSMAP: stratified 80/20 split by process type (Firefox/Idle/Office/SDelete/Zip), "

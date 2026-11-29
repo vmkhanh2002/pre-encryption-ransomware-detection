@@ -64,7 +64,7 @@ TEST_SIZE = 0.2
 # Per-channel benign-only GMMs (Section 3.2-3.3 of the paper).
 K_MLRAN = 3            # diagonal covariance
 COV_MLRAN = "diag"
-K_RANSMAP = 5          # full covariance; BIC minimum, = number of benign process types
+K_RANSMAP = 5          # full covariance; one component per benign process type (BIC prefers K=4)
 COV_RANSMAP = "full"
 REG_COVAR = 1e-3       # per-channel GMMs with K > 1
 REG_COVAR_SINGLE = 1e-6  # single-component GMMs
